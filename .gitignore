@@ -1,0 +1,11 @@
+.DS_Store
+.agents/
+.codex
+.env
+.env.local
+node_modules/
+resume
+
+data/playlist.json
+data/media/*
+!data/media/.gitkeep

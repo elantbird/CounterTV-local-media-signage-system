@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CounterTV Admin</title>
+    <link rel="stylesheet" href="/admin.css" />
+  </head>
+  <body>
+    <main class="admin-shell">
+      <section class="hero">
+        <p class="eyebrow">CounterTV</p>
+        <h1>Local Media Admin</h1>
+        <p class="hero-copy">
+          Upload local video files, choose which ones are active, and control the order used by the
+          lobby display and MagicInfo player.
+        </p>
+        <div class="hero-links">
+          <a href="/" target="_blank" rel="noreferrer">Open Display</a>
+          <a href="/magicinfo.html" target="_blank" rel="noreferrer">Open MagicInfo Page</a>
+        </div>
+      </section>
+
+      <section class="panel auth-panel" id="auth-panel">
+        <div class="panel-header">
+          <h2>Admin Login</h2>
+        </div>
+
+        <form id="login-form" class="stack">
+          <label class="field">
+            <span>Username</span>
+            <input id="username" name="username" type="text" autocomplete="username" required />
+          </label>
+
+          <label class="field">
+            <span>Password</span>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+
+          <button type="submit" class="button primary">Sign In</button>
+        </form>
+      </section>
+
+      <section class="panel app-panel hidden" id="app-panel">
+        <div class="panel-header split">
+          <div>
+            <h2>Playlist Manager</h2>
+            <p class="subtle" id="session-label">Signed in</p>
+          </div>
+
+          <button type="button" class="button ghost" id="logout-button">Sign Out</button>
+        </div>
+
+        <form id="upload-form" class="upload-card">
+          <label class="field">
+            <span>Upload Video Files</span>
+            <input id="upload-files" name="files" type="file" multiple accept="video/*" required />
+          </label>
+
+          <div class="actions">
+            <button type="submit" class="button primary">Upload Selected Files</button>
+            <button type="button" class="button ghost" id="refresh-button">Refresh</button>
+          </div>
+        </form>
+
+        <div class="list-actions">
+          <button type="button" class="button primary" id="save-button">Save Playlist</button>
+          <p class="subtle">
+            Use the arrows to reorder items. Disable any video you do not want in the live loop.
+          </p>
+        </div>
+
+        <div class="empty hidden" id="empty-state">
+          No local media uploaded yet. Add `mp4`, `webm`, `mov`, or other supported video files to
+          start building the playlist.
+        </div>
+
+        <div class="media-list" id="media-list"></div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="/admin.js"></script>
+  </body>
+</html>

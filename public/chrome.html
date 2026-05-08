@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CounterTV Info</title>
+    <link rel="stylesheet" href="/chrome.css" />
+  </head>
+  <body>
+    <section class="topbar" aria-label="Display information">
+      <article class="card time-card">
+        <p class="eyebrow">Local Time</p>
+        <div class="time-line">
+          <span id="clock-time" class="clock-time">--:--</span>
+          <span id="clock-meridiem" class="clock-meridiem">--</span>
+        </div>
+        <p id="clock-date" class="clock-date">Loading date</p>
+      </article>
+
+      <article class="card location-card">
+        <p class="eyebrow">Welcome to:</p>
+        <h1 class="display-title">J2 Blueprint Supply Co<br />J2 Business Systems</h1>
+      </article>
+
+      <article class="card weather-card">
+        <p class="eyebrow">Current Weather</p>
+        <div class="weather-row">
+          <span id="weather-temp" class="weather-temp">--°</span>
+          <div class="weather-copy">
+            <p id="weather-condition" class="weather-condition">Loading</p>
+            <p id="weather-meta" class="weather-meta">Connecting to weather service</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <script src="/chrome.js"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+<VirtualHost *:80>
+    ServerName __SERVER_NAME__
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+    ProxyTimeout 60
+
+    ProxyPass / http://__APP_HOST__:__APP_PORT__/
+    ProxyPassReverse / http://__APP_HOST__:__APP_PORT__/
+
+    ErrorLog ${APACHE_LOG_DIR}/__APP_NAME__-error.log
+    CustomLog ${APACHE_LOG_DIR}/__APP_NAME__-access.log combined
+</VirtualHost>

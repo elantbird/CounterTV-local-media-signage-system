@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CounterTV MagicInfo</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <style>
+      .player-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background: #000000;
+      }
+
+      #video-player {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #000000;
+        object-fit: contain;
+      }
+
+      .player-message {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 32px;
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-align: center;
+        background: #000000;
+      }
+
+      .player-message.visible {
+        display: flex;
+      }
+
+    </style>
+  </head>
+  <body>
+    <main class="display-shell" aria-label="Commercial display layout">
+      <iframe
+        class="chrome-frame"
+        src="/chrome.html"
+        title="Display information"
+      ></iframe>
+
+      <section class="video-panel" aria-label="Video player">
+        <div class="player-shell">
+          <video
+            id="video-player"
+            autoplay
+            muted
+            playsinline
+            preload="auto"
+            webkit-playsinline
+          ></video>
+          <div class="player-message" id="player-message">No local videos are enabled yet.</div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var PLAYLIST_REFRESH_MS = 30 * 1000;
+        var AUDIO_ATTEMPT_DELAY_MS = 1200;
+        var forceMuted = /[?&]muted=1(?:&|$)/i.test(window.location.search);
+        var allowAutoAudioAttempt = !forceMuted && !/[?&]audio=0(?:&|$)/i.test(window.location.search);
+        var message = document.getElementById("player-message");
+        var video = document.getElementById("video-player");
+        var state = {
+          activeIndex: -1,
+          audioEnabled: false,
+          autoAudioAttempted: false,
+          autoAudioTimerId: null,
+          currentItemId: "",
+          lastPlaylistLoadedAt: 0,
+          playlist: [],
+          refreshPromise: null
+        };
+
+        setupHtml5Surface();
+        bindAudioGestureUnlock();
+        void bootstrap();
+
+        async function bootstrap() {
+          await refreshPlaylist(true);
+          startCurrentItem();
+        }
+
+        async function advanceToNextVideo() {
+          if (!state.playlist.length) {
+            await refreshPlaylist(true);
+            startCurrentItem();
+            return;
+          }
+
+          await refreshPlaylist(false);
+
+          if (!state.playlist.length) {
+            startCurrentItem();
+            return;
+          }
+
+          state.activeIndex = getNextIndex();
+          startCurrentItem();
+        }
+
+        async function refreshPlaylist(forceReload) {
+          var now = Date.now();
+
+          if (!forceReload && state.refreshPromise) {
+            await state.refreshPromise;
+            return;
+          }
+
+          if (!forceReload && now - state.lastPlaylistLoadedAt < PLAYLIST_REFRESH_MS) {
+            return;
+          }
+
+          state.refreshPromise = requestJson("/api/playlist")
+            .then(function (payload) {
+              var items = payload && Array.isArray(payload.items) ? payload.items : [];
+              var nextIndex = resolveNextIndex(items);
+
+              state.playlist = items;
+              state.activeIndex = nextIndex;
+              state.lastPlaylistLoadedAt = Date.now();
+            })
+            .catch(function () {
+              if (!state.playlist.length) {
+                state.activeIndex = -1;
+              }
+            })
+            .finally(function () {
+              state.refreshPromise = null;
+            });
+
+          await state.refreshPromise;
+        }
+
+        function resolveNextIndex(items) {
+          var currentIndex;
+
+          if (!items.length) {
+            state.currentItemId = "";
+            return -1;
+          }
+
+          if (!state.currentItemId) {
+            return 0;
+          }
+
+          currentIndex = findIndexById(items, state.currentItemId);
+
+          if (currentIndex === -1) {
+            return 0;
+          }
+
+          return currentIndex;
+        }
+
+        function getNextIndex() {
+          var currentIndex = findIndexById(state.playlist, state.currentItemId);
+
+          if (currentIndex === -1) {
+            if (state.activeIndex >= 0 && state.activeIndex < state.playlist.length) {
+              currentIndex = state.activeIndex;
+            } else {
+              currentIndex = 0;
+            }
+          }
+
+          return (currentIndex + 1) % state.playlist.length;
+        }
+
+        function startCurrentItem() {
+          var item;
+
+          if (!state.playlist.length || state.activeIndex < 0 || state.activeIndex >= state.playlist.length) {
+            state.currentItemId = "";
+            showMessage("No local videos are enabled yet.");
+            stopHtml5();
+            return;
+          }
+
+          item = state.playlist[state.activeIndex];
+          state.currentItemId = item.id;
+          hideMessage();
+          startHtml5(item);
+        }
+
+        function setupHtml5Surface() {
+          video.controls = false;
+          video.loop = false;
+          video.muted = true;
+          video.volume = 1;
+
+          video.addEventListener("ended", function () {
+            void advanceToNextVideo();
+          });
+
+          video.addEventListener("error", function () {
+            window.setTimeout(function () {
+              void advanceToNextVideo();
+            }, 750);
+          });
+
+          video.addEventListener("playing", function () {
+            hideMessage();
+            scheduleAutoAudioAttempt();
+          });
+        }
+
+        function startHtml5(item) {
+          clearAutoAudioTimer();
+          video.pause();
+          video.style.visibility = "visible";
+          video.muted = forceMuted || !state.audioEnabled;
+          video.volume = 1;
+          video.src = item.url + (item.url.indexOf("?") === -1 ? "?" : "&") + "v=" + Date.now();
+          video.load();
+
+          playWithMutedFallback(function () {
+            showMessage("Playback is blocked until the browser allows local media autoplay.");
+          });
+        }
+
+        function stopHtml5() {
+          if (!video) {
+            return;
+          }
+
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        }
+
+        function bindAudioGestureUnlock() {
+          if (forceMuted) {
+            return;
+          }
+
+          function enableAudio() {
+            clearAutoAudioTimer();
+            state.audioEnabled = true;
+            state.autoAudioAttempted = true;
+            try {
+              video.muted = false;
+              video.volume = 1;
+            } catch (error) {}
+            window.removeEventListener("pointerdown", enableAudio, true);
+            window.removeEventListener("touchend", enableAudio, true);
+            window.removeEventListener("keydown", enableAudio, true);
+          }
+
+          window.addEventListener("pointerdown", enableAudio, true);
+          window.addEventListener("touchend", enableAudio, true);
+          window.addEventListener("keydown", enableAudio, true);
+        }
+
+        function scheduleAutoAudioAttempt() {
+          if (!allowAutoAudioAttempt || state.audioEnabled || state.autoAudioAttempted) {
+            return;
+          }
+
+          clearAutoAudioTimer();
+          state.autoAudioTimerId = window.setTimeout(function () {
+            state.autoAudioTimerId = null;
+            attemptAutoAudioEnable();
+          }, AUDIO_ATTEMPT_DELAY_MS);
+        }
+
+        function attemptAutoAudioEnable() {
+          var playPromise;
+
+          if (!allowAutoAudioAttempt || state.audioEnabled || state.autoAudioAttempted) {
+            return;
+          }
+
+          state.autoAudioAttempted = true;
+
+          try {
+            video.muted = false;
+            video.volume = 1;
+          } catch (error) {}
+
+          playPromise = video.play();
+
+          if (playPromise && typeof playPromise.then === "function") {
+            playPromise
+              .then(function () {
+                state.audioEnabled = !video.muted && !video.paused;
+                if (!state.audioEnabled) {
+                  restoreMutedPlayback();
+                }
+              })
+              .catch(function () {
+                restoreMutedPlayback();
+              });
+            return;
+          }
+
+          window.setTimeout(function () {
+            if (video.paused || video.muted) {
+              restoreMutedPlayback();
+              return;
+            }
+
+            state.audioEnabled = true;
+          }, 250);
+        }
+
+        function restoreMutedPlayback() {
+          var playPromise;
+
+          state.audioEnabled = false;
+
+          try {
+            video.muted = true;
+            video.volume = 1;
+          } catch (error) {}
+
+          playPromise = video.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(function () {});
+          }
+        }
+
+        function playWithMutedFallback(onFailure) {
+          var playPromise = video.play();
+
+          if (!playPromise || typeof playPromise.then !== "function") {
+            return;
+          }
+
+          playPromise.catch(function () {
+            state.audioEnabled = false;
+            video.muted = true;
+            video.volume = 1;
+
+            return video.play().catch(function () {
+              if (typeof onFailure === "function") {
+                onFailure();
+              }
+            });
+          });
+        }
+
+        function clearAutoAudioTimer() {
+          if (!state.autoAudioTimerId) {
+            return;
+          }
+
+          window.clearTimeout(state.autoAudioTimerId);
+          state.autoAudioTimerId = null;
+        }
+
+        function findIndexById(items, id) {
+          var index;
+
+          for (index = 0; index < items.length; index += 1) {
+            if (items[index].id === id) {
+              return index;
+            }
+          }
+
+          return -1;
+        }
+
+        function requestJson(url) {
+          return new Promise(function (resolve, reject) {
+            var xhr = new XMLHttpRequest();
+
+            xhr.open("GET", url, true);
+            xhr.setRequestHeader("Cache-Control", "no-store");
+            xhr.onreadystatechange = function () {
+              if (xhr.readyState !== 4) {
+                return;
+              }
+
+              if (xhr.status < 200 || xhr.status >= 300) {
+                reject(new Error("Request failed"));
+                return;
+              }
+
+              try {
+                resolve(JSON.parse(xhr.responseText));
+              } catch (error) {
+                reject(error);
+              }
+            };
+            xhr.onerror = function () {
+              reject(new Error("Network error"));
+            };
+            xhr.send();
+          });
+        }
+
+        function showMessage(text) {
+          message.textContent = text;
+          message.className = "player-message visible";
+        }
+
+        function hideMessage() {
+          message.className = "player-message";
+        }
+      }());
+    </script>
+  </body>
+</html>

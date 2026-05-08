@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "title": "Lobby Video 1",
+      "src": "/media/video1.mp4",
+      "poster": "/media/video1.jpg"
+    },
+    {
+      "title": "Lobby Video 2",
+      "src": "/media/video2.mp4",
+      "poster": "/media/video2.jpg"
+    }
+  ]
+}

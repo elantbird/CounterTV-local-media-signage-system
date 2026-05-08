@@ -1,0 +1,134 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: #f4f7fb;
+  font-family: "Avenir Next", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+body {
+  position: relative;
+}
+
+.topbar {
+  width: 100%;
+  height: 150px;
+}
+
+.card {
+  float: left;
+  height: 150px;
+  padding: 16px 20px;
+  background: rgba(16, 20, 26, 0.92);
+  border: 2px solid rgba(127, 225, 255, 0.38);
+  border-radius: 24px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  color: #f4f7fb;
+}
+
+.time-card {
+  width: 28%;
+  margin-right: 1.5%;
+}
+
+.location-card {
+  width: 41%;
+  margin-right: 1.5%;
+  text-align: center;
+}
+
+.weather-card {
+  width: 28%;
+}
+
+.eyebrow {
+  margin: 0 0 8px 0;
+  color: #7fe1ff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.time-line {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.clock-time {
+  display: inline-block;
+  color: #ffffff;
+  font-size: 68px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  vertical-align: bottom;
+}
+
+.clock-meridiem {
+  display: inline-block;
+  margin-left: 10px;
+  color: #f6b44c;
+  font-size: 24px;
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
+.clock-date {
+  margin: 8px 0 0 0;
+  color: #d8dee7;
+  font-size: 22px;
+}
+
+.display-title {
+  margin: 8px 0 0 0;
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.weather-row {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.weather-temp {
+  display: inline-block;
+  color: #f6b44c;
+  font-size: 68px;
+  font-weight: 800;
+  letter-spacing: -2px;
+  vertical-align: top;
+}
+
+.weather-copy {
+  display: inline-block;
+  width: 190px;
+  margin-left: 14px;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.weather-condition {
+  margin: 0;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.weather-meta {
+  margin: 8px 0 0 0;
+  color: #d8dee7;
+  font-size: 18px;
+  line-height: 1.25;
+}
