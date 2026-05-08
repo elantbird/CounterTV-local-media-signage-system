@@ -69,6 +69,46 @@
           </div>
         </form>
 
+        <section class="settings-card">
+          <div class="panel-header">
+            <h2>Display Settings</h2>
+            <p class="subtle">Choose the time zone and weather refresh behavior used by the top bar.</p>
+          </div>
+
+          <div class="settings-grid">
+            <div class="settings-fields">
+              <label class="field">
+                <span>Display Time Zone</span>
+                <select id="timezone-select" name="timezone"></select>
+              </label>
+
+              <label class="toggle">
+                <input id="weather-refresh-enabled" name="weather-refresh-enabled" type="checkbox" />
+                <span>Enable automatic weather refresh</span>
+              </label>
+
+              <label class="field">
+                <span>Weather Refresh Interval (minutes)</span>
+                <input
+                  id="weather-refresh-minutes"
+                  name="weather-refresh-minutes"
+                  type="number"
+                  min="5"
+                  max="1440"
+                  step="1"
+                  required
+                />
+              </label>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="button primary" id="save-settings-button">
+                Save Settings
+              </button>
+            </div>
+          </div>
+        </section>
+
         <div class="list-actions">
           <button type="button" class="button primary" id="save-button">Save Playlist</button>
           <p class="subtle">

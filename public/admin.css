@@ -128,6 +128,16 @@ body {
   font: inherit;
 }
 
+.field select {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid rgba(127, 225, 255, 0.24);
+  border-radius: 14px;
+  background: rgba(5, 10, 16, 0.88);
+  color: #ffffff;
+  font: inherit;
+}
+
 .field input[type="file"] {
   padding: 10px 12px;
 }
@@ -172,6 +182,27 @@ body {
   padding: 18px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.03);
+}
+
+.settings-card {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.settings-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(260px, 420px) auto;
+  align-items: end;
+}
+
+.settings-fields {
+  display: grid;
+  gap: 16px;
 }
 
 .media-list {
@@ -268,6 +299,13 @@ body {
   pointer-events: none;
   transform: translateY(10px);
   transition: opacity 180ms ease, transform 180ms ease;
+}
+
+@media (max-width: 720px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
 }
 
 .toast.visible {

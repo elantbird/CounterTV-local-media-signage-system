@@ -7,5 +7,6 @@ node_modules/
 resume
 
 data/playlist.json
+data/settings.json
 data/media/*
 !data/media/.gitkeep

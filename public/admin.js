@@ -1,7 +1,13 @@
 (function () {
   var state = {
     items: [],
+    settings: {
+      timezone: "America/Los_Angeles",
+      weatherAutoRefreshEnabled: true,
+      weatherRefreshMinutes: 30
+    },
     toastTimerId: null,
+    timezoneOptions: [],
     username: ""
   };
 
@@ -14,8 +20,12 @@
     mediaList: document.getElementById("media-list"),
     refreshButton: document.getElementById("refresh-button"),
     saveButton: document.getElementById("save-button"),
+    saveSettingsButton: document.getElementById("save-settings-button"),
     sessionLabel: document.getElementById("session-label"),
     toast: document.getElementById("toast"),
+    timezoneSelect: document.getElementById("timezone-select"),
+    weatherRefreshEnabled: document.getElementById("weather-refresh-enabled"),
+    weatherRefreshMinutes: document.getElementById("weather-refresh-minutes"),
     uploadFiles: document.getElementById("upload-files"),
     uploadForm: document.getElementById("upload-form")
   };
@@ -23,10 +33,16 @@
   elements.loginForm.addEventListener("submit", handleLoginSubmit);
   elements.logoutButton.addEventListener("click", handleLogout);
   elements.refreshButton.addEventListener("click", function () {
-    void loadLibrary();
+    void Promise.all([loadLibrary(), loadSettings()]);
   });
   elements.saveButton.addEventListener("click", function () {
     void saveLibrary();
+  });
+  elements.saveSettingsButton.addEventListener("click", function () {
+    void saveSettings();
+  });
+  elements.weatherRefreshEnabled.addEventListener("change", function () {
+    elements.weatherRefreshMinutes.disabled = !elements.weatherRefreshEnabled.checked;
   });
   elements.uploadForm.addEventListener("submit", handleUploadSubmit);
 
@@ -38,7 +54,7 @@
     if (session && session.authenticated) {
       state.username = session.username || "admin";
       showApp();
-      await loadLibrary();
+      await Promise.all([loadLibrary(), loadSettings()]);
       return;
     }
 
@@ -64,7 +80,7 @@
 
     state.username = result.username || payload.username;
     showApp();
-    await loadLibrary();
+    await Promise.all([loadLibrary(), loadSettings()]);
     elements.loginForm.reset();
     showToast("Signed in");
   }
@@ -145,6 +161,48 @@
     showToast("Playlist saved");
   }
 
+  async function loadSettings() {
+    var result = await requestJson("GET", "/api/admin/settings");
+
+    if (!result || !result.settings) {
+      showToast((result && result.error) || "Unable to load settings");
+      return;
+    }
+
+    state.settings = {
+      timezone: result.settings.timezone || state.settings.timezone,
+      weatherAutoRefreshEnabled: result.settings.weatherAutoRefreshEnabled !== false,
+      weatherRefreshMinutes: Number(result.settings.weatherRefreshMinutes || state.settings.weatherRefreshMinutes)
+    };
+    state.timezoneOptions = Array.isArray(result.timezoneOptions) ? result.timezoneOptions.slice() : [];
+    renderSettings();
+  }
+
+  async function saveSettings() {
+    var timezone = elements.timezoneSelect.value;
+    var weatherAutoRefreshEnabled = elements.weatherRefreshEnabled.checked;
+    var weatherRefreshMinutes = Number.parseInt(elements.weatherRefreshMinutes.value, 10);
+    var result = await requestJson("POST", "/api/admin/settings", {
+      timezone: timezone,
+      weatherAutoRefreshEnabled: weatherAutoRefreshEnabled,
+      weatherRefreshMinutes: weatherRefreshMinutes
+    });
+
+    if (!result || !result.settings) {
+      showToast((result && result.error) || "Unable to save settings");
+      return;
+    }
+
+    state.settings = {
+      timezone: result.settings.timezone || state.settings.timezone,
+      weatherAutoRefreshEnabled: result.settings.weatherAutoRefreshEnabled !== false,
+      weatherRefreshMinutes: Number(result.settings.weatherRefreshMinutes || state.settings.weatherRefreshMinutes)
+    };
+    state.timezoneOptions = Array.isArray(result.timezoneOptions) ? result.timezoneOptions.slice() : [];
+    renderSettings();
+    showToast("Settings saved");
+  }
+
   async function deleteItem(id) {
     var result;
 
@@ -186,6 +244,29 @@
     });
 
     elements.mediaList.appendChild(fragment);
+  }
+
+  function renderSettings() {
+    var options = state.timezoneOptions.length
+      ? state.timezoneOptions
+      : [{ label: "Pacific", value: "America/Los_Angeles" }];
+
+    elements.timezoneSelect.innerHTML = "";
+
+    options.forEach(function (option) {
+      var optionElement = document.createElement("option");
+
+      optionElement.value = option.value;
+      optionElement.textContent = option.label + " (" + option.value + ")";
+      if (option.value === state.settings.timezone) {
+        optionElement.selected = true;
+      }
+      elements.timezoneSelect.appendChild(optionElement);
+    });
+
+    elements.weatherRefreshEnabled.checked = state.settings.weatherAutoRefreshEnabled !== false;
+    elements.weatherRefreshMinutes.value = String(state.settings.weatherRefreshMinutes || 30);
+    elements.weatherRefreshMinutes.disabled = !elements.weatherRefreshEnabled.checked;
   }
 
   function renderItem(item, index) {

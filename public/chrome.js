@@ -1,7 +1,13 @@
 (function () {
-  var WEATHER_REFRESH_MS = 30 * 60 * 1000;
+  var CONFIG_REFRESH_MS = 60 * 1000;
+  var DEFAULT_WEATHER_REFRESH_MS = 30 * 60 * 1000;
   var WEATHER_CACHE_KEY = "countertv-weather-cache";
-  var CLOCK_TIMEZONE = "America/Los_Angeles";
+  var state = {
+    clockTimezone: "America/Los_Angeles",
+    weatherAutoRefreshEnabled: true,
+    weatherRefreshMs: DEFAULT_WEATHER_REFRESH_MS,
+    weatherTimerId: null
+  };
 
   var elements = {
     clockDate: document.getElementById("clock-date"),
@@ -15,12 +21,14 @@
   start();
 
   function start() {
+    loadConfig();
     updateClock();
     hydrateWeatherFromCache();
     loadWeather();
 
     window.addEventListener("beforeunload", markUnload);
     window.addEventListener("pagehide", markUnload);
+    window.setInterval(loadConfig, CONFIG_REFRESH_MS);
     window.setInterval(updateClock, 1000);
     window.setInterval(loadWeather, WEATHER_REFRESH_MS);
   }
@@ -47,7 +55,7 @@
       if (window.Intl && Intl.DateTimeFormat) {
         return new Date(
           new Date().toLocaleString("en-US", {
-            timeZone: CLOCK_TIMEZONE
+            timeZone: state.clockTimezone
           })
         );
       }
@@ -56,6 +64,42 @@
     }
 
     return new Date();
+  }
+
+  function loadConfig() {
+    requestJson("/api/config", function (error, payload) {
+      var nextWeatherAutoRefreshEnabled;
+      var nextWeatherRefreshMs;
+      var shouldReschedule;
+      var settings;
+      var timezone;
+
+      if (error || !payload || !payload.location) {
+        logError(error);
+        return;
+      }
+
+      timezone = String(payload.location.timezone || "").trim();
+      if (timezone) {
+        state.clockTimezone = timezone;
+        updateClock();
+      }
+
+      settings = payload.settings || {};
+      nextWeatherAutoRefreshEnabled = settings.weatherAutoRefreshEnabled !== false;
+      nextWeatherRefreshMs = normalizeWeatherRefreshMs(settings.weatherRefreshMinutes);
+      shouldReschedule =
+        nextWeatherAutoRefreshEnabled !== state.weatherAutoRefreshEnabled ||
+        nextWeatherRefreshMs !== state.weatherRefreshMs ||
+        !state.weatherTimerId;
+
+      state.weatherAutoRefreshEnabled = nextWeatherAutoRefreshEnabled;
+      state.weatherRefreshMs = nextWeatherRefreshMs;
+
+      if (shouldReschedule) {
+        scheduleWeatherRefresh();
+      }
+    });
   }
 
   function formatLongDate(date) {
@@ -98,11 +142,12 @@
     return value < 10 ? "0" + value : String(value);
   }
 
-  function loadWeather() {
+  function loadWeather(forceRefresh) {
     var cached = readWeatherCache();
 
-    if (cached && !isWeatherCacheStale(cached)) {
+    if (!forceRefresh && cached && !isWeatherCacheStale(cached)) {
       renderWeather(cached.payload);
+      scheduleWeatherRefresh();
       return;
     }
 
@@ -112,16 +157,19 @@
 
         if (cached && cached.payload) {
           renderWeather(cached.payload);
+          scheduleWeatherRefresh();
           return;
         }
 
         elements.weatherCondition.textContent = "Weather unavailable";
         elements.weatherMeta.textContent = "Check the network connection to refresh current conditions.";
+        scheduleWeatherRefresh();
         return;
       }
 
       writeWeatherCache(payload);
       renderWeather(payload);
+      scheduleWeatherRefresh();
     });
   }
 
@@ -207,7 +255,43 @@
       return true;
     }
 
-    return Date.now() - Number(entry.savedAt) >= WEATHER_REFRESH_MS;
+    return Date.now() - Number(entry.savedAt) >= state.weatherRefreshMs;
+  }
+
+  function scheduleWeatherRefresh() {
+    clearWeatherTimer();
+
+    if (!state.weatherAutoRefreshEnabled) {
+      return;
+    }
+
+    state.weatherTimerId = window.setTimeout(function () {
+      state.weatherTimerId = null;
+      loadWeather(true);
+    }, state.weatherRefreshMs);
+  }
+
+  function clearWeatherTimer() {
+    if (!state.weatherTimerId) {
+      return;
+    }
+
+    window.clearTimeout(state.weatherTimerId);
+    state.weatherTimerId = null;
+  }
+
+  function normalizeWeatherRefreshMs(value) {
+    var minutes = Number.parseInt(String(value || ""), 10);
+
+    if (!Number.isFinite(minutes) || minutes < 5) {
+      minutes = 30;
+    }
+
+    if (minutes > 1440) {
+      minutes = 1440;
+    }
+
+    return minutes * 60 * 1000;
   }
 
   function getCacheStorage() {

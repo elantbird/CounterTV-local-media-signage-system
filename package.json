@@ -2,7 +2,7 @@
   "name": "countertv-display",
   "version": "1.0.0",
   "private": true,
-  "description": "Full HD signage display with live weather, clock, and YouTube playlist playback.",
+  "description": "Full HD signage display with local playlist playback, live weather, and a managed admin UI.",
   "scripts": {
     "start": "node server.mjs",
     "dev": "node --watch server.mjs"

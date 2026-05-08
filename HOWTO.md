@@ -77,10 +77,23 @@ Supported upload extensions:
 
 The live display pages pull from `/api/playlist`, which returns only enabled items in saved order.
 
+## Change Display Settings
+
+1. Open `/admin.html`
+2. Sign in
+3. Find `Display Settings`
+4. Choose the desired `Display Time Zone`
+5. Enable or disable automatic weather refresh
+6. Set the weather refresh interval in minutes
+7. Click `Save Settings`
+
+The top clock and weather refresh behavior read these settings from `/api/config`. The display refreshes that config automatically, so changes should apply without redeploying the server.
+
 ## Storage Layout
 
 - Video files: `data/media/`
 - Playlist metadata: `data/playlist.json`
+- Display settings: `data/settings.json`
 
 The deploy script also copies this `data/` tree into `/opt/countertv/data` and preserves it there for production.
 
@@ -120,6 +133,7 @@ curl -I http://counter.j2b.com/
 - The player may try to enable audio automatically when the runtime allows it.
 - If a runtime rejects unmuted autoplay, playback falls back to muted mode instead of stopping.
 - Video uses `object-fit: contain`, so the whole frame is shown without edge cropping.
+- Weather refresh defaults to every 30 minutes and can be changed in the admin page.
 
 ## Troubleshooting
 

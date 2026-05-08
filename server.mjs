@@ -20,6 +20,7 @@ const publicDir = join(__dirname, "public");
 const dataDir = join(__dirname, "data");
 const mediaDir = join(dataDir, "media");
 const libraryFile = join(dataDir, "playlist.json");
+const settingsFile = join(dataDir, "settings.json");
 const host = process.env.HOST ?? "127.0.0.1";
 const port = Number.parseInt(process.env.PORT ?? "8080", 10);
 const adminUsername = process.env.ADMIN_USERNAME ?? "admin";
@@ -28,13 +29,36 @@ const ADMIN_COOKIE_NAME = "countertv_admin_session";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const sessions = new Map();
 
+const displayLocation = {
+  label: "Vancouver, WA 98665",
+  zip: "98665",
+  latitude: 45.63873,
+  longitude: -122.66149
+};
+
+const timezoneOptions = [
+  { label: "Pacific", value: "America/Los_Angeles" },
+  { label: "Mountain", value: "America/Denver" },
+  { label: "Arizona", value: "America/Phoenix" },
+  { label: "Central", value: "America/Chicago" },
+  { label: "Eastern", value: "America/New_York" }
+];
+
+const defaultDisplaySettings = {
+  timezone: "America/Los_Angeles",
+  weatherAutoRefreshEnabled: true,
+  weatherRefreshMinutes: 30
+};
+
+let displaySettings = null;
+const timezoneOptionValues = new Set(timezoneOptions.map((option) => option.value));
+const minWeatherRefreshMinutes = 5;
+const maxWeatherRefreshMinutes = 1440;
+
 const displayConfig = {
   location: {
-    label: "Vancouver, WA 98665",
-    zip: "98665",
-    latitude: 45.63873,
-    longitude: -122.66149,
-    timezone: "America/Los_Angeles"
+    ...displayLocation,
+    timezone: defaultDisplaySettings.timezone
   }
 };
 
@@ -69,6 +93,8 @@ const mimeTypes = {
 };
 
 await ensureDataStore();
+displaySettings = await loadSettings();
+displayConfig.location.timezone = displaySettings.timezone;
 
 createServer((request, response) => {
   void handleRequest(request, response);
@@ -84,6 +110,11 @@ async function handleRequest(request, response) {
   if (url.pathname === "/api/config") {
     return sendJson(response, 200, {
       location: displayConfig.location,
+      settings: {
+        timezone: displaySettings.timezone,
+        weatherAutoRefreshEnabled: displaySettings.weatherAutoRefreshEnabled,
+        weatherRefreshMinutes: displaySettings.weatherRefreshMinutes
+      },
       playlistMode: "local"
     });
   }
@@ -118,6 +149,14 @@ async function handleRequest(request, response) {
 
   if (url.pathname === "/api/admin/library" && request.method === "POST") {
     return handleAdminLibraryUpdate(request, response);
+  }
+
+  if (url.pathname === "/api/admin/settings" && request.method === "GET") {
+    return handleAdminSettings(request, response);
+  }
+
+  if (url.pathname === "/api/admin/settings" && request.method === "POST") {
+    return handleAdminSettingsUpdate(request, response);
   }
 
   if (url.pathname === "/api/admin/upload" && request.method === "POST") {
@@ -275,6 +314,57 @@ async function handleAdminLibrary(request, response) {
       ...item,
       url: `/library/${encodeURIComponent(item.filename)}`
     }))
+  });
+}
+
+function handleAdminSettings(request, response) {
+  if (!requireAdminSession(request, response)) {
+    return;
+  }
+
+  return sendJson(response, 200, {
+    settings: {
+      timezone: displaySettings.timezone,
+      weatherAutoRefreshEnabled: displaySettings.weatherAutoRefreshEnabled,
+      weatherRefreshMinutes: displaySettings.weatherRefreshMinutes
+    },
+    timezoneOptions
+  });
+}
+
+async function handleAdminSettingsUpdate(request, response) {
+  if (!requireAdminSession(request, response)) {
+    return;
+  }
+
+  const body = await readJsonBody(request);
+  const timezone = normalizeTimezone(body && body.timezone);
+  const weatherAutoRefreshEnabled = Boolean(body && body.weatherAutoRefreshEnabled);
+  const weatherRefreshMinutes = normalizeWeatherRefreshMinutes(body && body.weatherRefreshMinutes);
+
+  if (!timezone || !weatherRefreshMinutes) {
+    return sendJson(response, 400, {
+      error: "Invalid display settings"
+    });
+  }
+
+  displaySettings = {
+    ...displaySettings,
+    timezone,
+    weatherAutoRefreshEnabled,
+    weatherRefreshMinutes
+  };
+  displayConfig.location.timezone = timezone;
+
+  await saveSettings(displaySettings);
+
+  return sendJson(response, 200, {
+    settings: {
+      timezone: displaySettings.timezone,
+      weatherAutoRefreshEnabled: displaySettings.weatherAutoRefreshEnabled,
+      weatherRefreshMinutes: displaySettings.weatherRefreshMinutes
+    },
+    timezoneOptions
   });
 }
 
@@ -544,6 +634,12 @@ async function ensureDataStore() {
   } catch {
     await saveLibrary({ items: [] });
   }
+
+  try {
+    await access(settingsFile);
+  } catch {
+    await saveSettings(defaultDisplaySettings);
+  }
 }
 
 async function loadLibrary() {
@@ -578,6 +674,25 @@ async function saveLibrary(library) {
       null,
       2
     ) + "\n",
+    "utf8"
+  );
+}
+
+async function loadSettings() {
+  try {
+    const content = await readFile(settingsFile, "utf8");
+    return normalizeDisplaySettings(JSON.parse(content));
+  } catch {
+    return { ...defaultDisplaySettings };
+  }
+}
+
+async function saveSettings(settings) {
+  const normalizedSettings = normalizeDisplaySettings(settings);
+
+  await writeFile(
+    settingsFile,
+    JSON.stringify(normalizedSettings, null, 2) + "\n",
     "utf8"
   );
 }
@@ -652,6 +767,34 @@ function resolveUploadExtension(originalName, mimeType) {
   }
 
   return "";
+}
+
+function normalizeDisplaySettings(settings) {
+  return {
+    timezone: normalizeTimezone(settings && settings.timezone) || defaultDisplaySettings.timezone,
+    weatherAutoRefreshEnabled:
+      settings && typeof settings.weatherAutoRefreshEnabled === "boolean"
+        ? settings.weatherAutoRefreshEnabled
+        : defaultDisplaySettings.weatherAutoRefreshEnabled,
+    weatherRefreshMinutes:
+      normalizeWeatherRefreshMinutes(settings && settings.weatherRefreshMinutes) ||
+      defaultDisplaySettings.weatherRefreshMinutes
+  };
+}
+
+function normalizeTimezone(value) {
+  const timezone = String(value ?? "").trim();
+  return timezoneOptionValues.has(timezone) ? timezone : "";
+}
+
+function normalizeWeatherRefreshMinutes(value) {
+  const minutes = Number.parseInt(String(value ?? ""), 10);
+
+  if (!Number.isFinite(minutes)) {
+    return 0;
+  }
+
+  return Math.min(Math.max(minutes, minWeatherRefreshMinutes), maxWeatherRefreshMinutes);
 }
 
 function parseByteRange(rangeHeader, totalSize) {
